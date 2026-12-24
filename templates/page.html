@@ -1,0 +1,239 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Saathi Chat App</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f9;color:#202938;font-family:Arial,sans-serif}
+header{background:#3156d8;color:white;padding:20px;text-align:center}
+main{max-width:650px;margin:22px auto;padding:15px}
+.card{background:white;padding:20px;margin-bottom:16px;border-radius:14px;box-shadow:0 2px 9px #0001}
+h2{color:#3156d8}
+input,select,textarea,button{width:100%;padding:13px;margin:8px 0;border:1px solid #ccd2df;border-radius:8px;font-size:16px}
+button,.btn{background:#3156d8;color:white;border:0;cursor:pointer;text-decoration:none;display:inline-block;text-align:center;padding:12px;border-radius:8px}
+a{color:#3156d8}
+.person{padding:14px;border-bottom:1px solid #ddd}
+.msg{padding:12px;margin:8px 0;background:#eef2ff;border-radius:10px}
+small{color:#687386}
+.danger{background:#c62828}
+.success{color:green}
+</style>
+</head>
+<body>
+
+<header>
+<h1>❤️ My Saathi Chat</h1>
+<p>आपका स्वागत है</p>
+</header>
+
+<main>
+
+{% if page == 'login' %}
+
+<div class="card">
+<h2>Login / Register</h2>
+{% if error %}
+<p style="color:red">{{ error }}</p>
+{% endif %}
+
+<form method="POST">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="email" name="email" placeholder="Email Address" required>
+<input type="password" name="password" placeholder="Password (कम से कम 8 अक्षर)" required>
+
+<button type="submit" name="mode" value="login">Login करें</button>
+
+<hr>
+<h2>नया अकाउंट बनाएँ</h2>
+<input type="text" name="name" placeholder="आपका नाम" maxlength="60">
+<select name="gender">
+<option value="">Gender चुनें</option>
+<option value="Male">Male</option>
+<option value="Female">Female</option>
+<option value="Other">Other</option>
+</select>
+<label>
+<input type="checkbox" name="adult" value="yes" style="width:auto">
+ मैं पुष्टि करता/करती हूँ कि मेरी उम्र 18 वर्ष या उससे अधिक है।
+</label>
+<button type="submit" name="mode" value="register">Register करें</button>
+</form>
+</div>
+
+{% elif page == 'home' %}
+
+<div class="card">
+<h2>नमस्ते {{ user['name'] }} 👋</h2>
+<p>
+{% if user['verified'] %}
+<span class="success">✓ Profile Verified</span>
+{% else %}
+आपकी प्रोफाइल अभी Verified नहीं है।
+{% endif %}
+</p>
+
+{% if not user['verified'] %}
+{% if selfie and selfie['status'] == 'pending' %}
+<p>आपकी फोटो जाँच के लिए भेज दी गई है।</p>
+{% elif selfie and selfie['status'] == 'rejected' %}
+<p style="color:red">आपकी फोटो अस्वीकार हुई है। दोबारा अपलोड करें।</p>
+{% endif %}
+
+<form method="POST" action="/selfie" enctype="multipart/form-data">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label>अपनी साफ Selfie अपलोड करें (JPG या PNG)</label>
+<input type="file" name="selfie" accept="image/jpeg,image/png" required>
+<label>
+<input type="checkbox" name="consent" value="yes" required style="width:auto">
+ मैं अपनी फोटो वेरिफिकेशन के लिए देने की सहमति देता/देती हूँ।
+</label>
+<button type="submit">फोटो सबमिट करें</button>
+</form>
+{% endif %}
+</div>
+
+{% if user['verified'] %}
+<div class="card">
+<h2>आपकी सुविधाएँ</h2>
+<a class="btn" href="/wallet">My Wallet</a>
+<a class="btn" href="/earnings">My Earnings</a>
+{% if user['adult_verified'] %}
+<p class="success">18+ Verification पूरा है।</p>
+{% else %}
+<p>वीडियो कॉल और वॉलेट सुविधाओं के लिए अतिरिक्त 18+ वेरिफिकेशन आवश्यक है।</p>
+{% endif %}
+</div>
+
+<div class="card">
+<h2>दूसरे सदस्य</h2>
+{% for p in people %}
+<div class="person">
+<strong>{{ p['name'] }}</strong>
+<p>{{ p['gender'] }}</p>
+<a class="btn" href="/chat/{{ p['id'] }}">Chat करें</a>
+{% if user['adult_verified'] %}
+<form method="POST" action="/call/invite/{{ p['id'] }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button type="submit">Video Call</button>
+</form>
+{% endif %}
+<form method="POST" action="/block/{{ p['id'] }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button class="danger" type="submit">Block</button>
+</form>
+<form method="POST" action="/report/{{ p['id'] }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input name="reason" placeholder="Report करने का कारण" required>
+<button class="danger" type="submit">Report</button>
+</form>
+</div>
+{% else %}
+<p>अभी कोई अन्य Verified सदस्य उपलब्ध नहीं है।</p>
+{% endfor %}
+</div>
+{% endif %}
+
+<form method="POST" action="/logout">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button class="danger">Logout</button>
+</form>
+
+{% elif page == 'chat' %}
+
+<div class="card">
+<h2>{{ p['name'] }} के साथ Chat</h2>
+<a href="/">← वापस जाएँ</a>
+
+{% if warning %}
+<p style="color:red">{{ warning }}</p>
+{% endif %}
+
+<div>
+{% for m in msgs %}
+<div class="msg">
+<strong>
+{% if m['sender'] == user['id'] %}
+आप
+{% else %}
+{{ p['name'] }}
+{% endif %}
+</strong>
+<p>{{ m['body'] }}</p>
+</div>
+{% else %}
+<p>अभी कोई मैसेज नहीं है।</p>
+{% endfor %}
+</div>
+
+<form method="POST">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<textarea name="body" placeholder="अपना मैसेज लिखें..." maxlength="2000" required></textarea>
+<button type="submit">मैसेज भेजें</button>
+</form>
+</div>
+
+{% elif page == 'admin' %}
+
+<div class="card">
+<h2>Admin Dashboard</h2>
+<a href="/">Home</a>
+<a href="/admin/withdrawals">Withdrawals</a>
+</div>
+
+<div class="card">
+<h2>Users</h2>
+{% for u in users %}
+<div class="person">
+<strong>{{ u['name'] }}</strong>
+<p>{{ u['email'] }}</p>
+<p>Verification: {{ u['verified'] }}</p>
+<p>Selfie: {{ u['selfie_status'] or 'None' }}</p>
+
+{% if u['selfie_status'] == 'pending' %}
+<a href="/admin/selfie/{{ u['id'] }}">Selfie देखें</a>
+{% endif %}
+
+{% for action in ['verify','reject','adult_verify','adult_revoke','ban','unverify'] %}
+<form method="POST">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="uid" value="{{ u['id'] }}">
+<input type="hidden" name="action" value="{{ action }}">
+<button type="submit">{{ action }}</button>
+</form>
+{% endfor %}
+</div>
+{% endfor %}
+</div>
+
+<div class="card">
+<h2>Reports</h2>
+{% for r in reports %}
+<div class="person">
+<p>Report करने वाला: {{ r['reporter_name'] }}</p>
+<p>जिसकी रिपोर्ट: {{ r['target_name'] }}</p>
+<p>कारण: {{ r['reason'] }}</p>
+<p>Status: {{ r['status'] }}</p>
+{% if r['status'] == 'pending' %}
+{% for action in ['report_ban','report_dismiss'] %}
+<form method="POST">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="rid" value="{{ r['id'] }}">
+<input type="hidden" name="action" value="{{ action }}">
+<button type="submit">{{ action }}</button>
+</form>
+{% endfor %}
+{% endif %}
+</div>
+{% else %}
+<p>कोई Report नहीं है।</p>
+{% endfor %}
+</div>
+
+{% endif %}
+
+</main>
+</body>
+</html>
